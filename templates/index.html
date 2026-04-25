@@ -1,0 +1,261 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Noise-Robust Speech Enhancement</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <style>
+        body {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+        }
+        .card {
+            backdrop-filter: blur(10px);
+            background: rgba(255, 255, 255, 0.9);
+            border: none;
+            border-radius: 20px;
+            box-shadow: 0 15px 35px rgba(0, 0, 0, 0.1);
+        }
+        .upload-area {
+            border: 3px dashed #667eea;
+            border-radius: 15px;
+            padding: 3rem;
+            text-align: center;
+            transition: all 0.3s ease;
+            background: rgba(102, 126, 234, 0.05);
+        }
+        .upload-area:hover {
+            border-color: #764ba2;
+            background: rgba(118, 75, 162, 0.1);
+        }
+        .btn-primary {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            border: none;
+            border-radius: 25px;
+            padding: 12px 30px;
+            font-weight: 600;
+        }
+        .result-section {
+            display: none;
+        }
+        .waveform-img {
+            max-width: 100%;
+            border-radius: 10px;
+            box-shadow: 0 5px 15px rgba(0, 0, 0, 0.1);
+        }
+        .metric-card {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            border-radius: 15px;
+            padding: 1.5rem;
+            text-align: center;
+        }
+    </style>
+</head>
+<body>
+    <div class="container py-5">
+        <div class="row justify-content-center">
+            <div class="col-lg-8">
+                <!-- Header -->
+                <div class="text-center text-white mb-5">
+                    <h1 class="display-4 fw-bold mb-3">
+                        <i class="fas fa-microphone-alt me-3"></i>
+                        Noise-Robust Speech Enhancement
+                    </h1>
+                    <p class="lead">Upload noisy audio and get enhanced, clear speech using AI-powered noise reduction</p>
+                </div>
+
+                <!-- Upload Card -->
+                <div class="card p-4 mb-4">
+                    <div class="upload-area" id="uploadArea">
+                        <i class="fas fa-cloud-upload-alt fa-4x text-primary mb-3"></i>
+                        <h4>Upload Noisy Audio File</h4>
+                        <p class="text-muted">Supported formats: WAV, MP3, M4A, FLAC</p>
+                        <input type="file" id="audioFile" accept=".wav,.mp3,.m4a,.flac" class="d-none">
+                        <button class="btn btn-primary mt-3" onclick="document.getElementById('audioFile').click()">
+                            <i class="fas fa-upload me-2"></i>Choose File
+                        </button>
+                    </div>
+                    <div id="fileInfo" class="mt-3 text-center" style="display: none;"></div>
+                </div>
+
+                <!-- Processing Section -->
+                <div id="processingSection" class="card p-4 text-center" style="display: none;">
+                    <div class="spinner-border text-primary mb-3" role="status"></div>
+                    <h5>Enhancing your audio...</h5>
+                    <p class="text-muted">This may take a few seconds</p>
+                </div>
+
+                <!-- Results Section -->
+                <div id="resultSection" class="result-section">
+                    <div class="card p-4 mb-4">
+                        <h4 class="text-center mb-4">
+                            <i class="fas fa-chart-line me-2"></i>Enhancement Results
+                        </h4>
+                        
+                        <!-- Waveform Comparison -->
+                        <div class="row mb-4">
+                            <div class="col-12">
+                                <h6>Waveform Comparison</h6>
+                                <img id="waveformPlot" class="waveform-img" alt="Waveform Comparison">
+                            </div>
+                        </div>
+
+                        <!-- Metrics -->
+                        <div class="row mb-4">
+                            <div class="col-md-4">
+                                <div class="metric-card">
+                                    <i class="fas fa-volume-up fa-2x mb-2"></i>
+                                    <h6>Original Volume</h6>
+                                    <h4 id="originalVolume">0.0000</h4>
+                                </div>
+                            </div>
+                            <div class="col-md-4">
+                                <div class="metric-card">
+                                    <i class="fas fa-volume-down fa-2x mb-2"></i>
+                                    <h6>Enhanced Volume</h6>
+                                    <h4 id="enhancedVolume">0.0000</h4>
+                                </div>
+                            </div>
+                            <div class="col-md-4">
+                                <div class="metric-card">
+                                    <i class="fas fa-noise-reduction fa-2x mb-2"></i>
+                                    <h6>Noise Reduction</h6>
+                                    <h4 id="noiseReduction">0%</h4>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Download Button -->
+                        <div class="text-center">
+                            <a id="downloadLink" class="btn btn-success btn-lg" download>
+                                <i class="fas fa-download me-2"></i>Download Enhanced Audio
+                            </a>
+                        </div>
+                    </div>
+
+                    <!-- Try Another Button -->
+                    <div class="text-center">
+                        <button class="btn btn-outline-primary" onclick="resetForm()">
+                            <i class="fas fa-redo me-2"></i>Process Another Audio
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Demo Section -->
+                <div class="card p-4 text-center">
+                    <h5>Want to see it in action first?</h5>
+                    <p class="text-muted">Try our demo with sample audio files</p>
+                    <a href="/demo" class="btn btn-outline-primary">
+                        <i class="fas fa-play-circle me-2"></i>View Demo
+                    </a>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const audioFileInput = document.getElementById('audioFile');
+        const uploadArea = document.getElementById('uploadArea');
+        const fileInfo = document.getElementById('fileInfo');
+        const processingSection = document.getElementById('processingSection');
+        const resultSection = document.getElementById('resultSection');
+        const waveformPlot = document.getElementById('waveformPlot');
+        const originalVolume = document.getElementById('originalVolume');
+        const enhancedVolume = document.getElementById('enhancedVolume');
+        const noiseReduction = document.getElementById('noiseReduction');
+        const downloadLink = document.getElementById('downloadLink');
+
+        audioFileInput.addEventListener('change', function(e) {
+            const file = e.target.files[0];
+            if (file) {
+                // Show file info
+                fileInfo.innerHTML = `
+                    <div class="alert alert-info">
+                        <i class="fas fa-file-audio me-2"></i>
+                        <strong>Selected:</strong> ${file.name} (${(file.size / 1024 / 1024).toFixed(2)} MB)
+                    </div>
+                    <button class="btn btn-primary" onclick="enhanceAudio()">
+                        <i class="fas fa-magic me-2"></i>Enhance Audio
+                    </button>
+                `;
+                fileInfo.style.display = 'block';
+            }
+        });
+
+        function enhanceAudio() {
+            const file = audioFileInput.files[0];
+            if (!file) return;
+
+            const formData = new FormData();
+            formData.append('audio', file);
+
+            // Show processing
+            processingSection.style.display = 'block';
+            fileInfo.style.display = 'none';
+
+            fetch('/enhance', {
+                method: 'POST',
+                body: formData
+            })
+            .then(response => response.json())
+            .then(data => {
+                processingSection.style.display = 'none';
+                
+                if (data.success) {
+                    // Show results
+                    waveformPlot.src = data.waveform_plot;
+                    originalVolume.textContent = data.metrics.original_volume;
+                    enhancedVolume.textContent = data.metrics.enhanced_volume;
+                    noiseReduction.textContent = data.metrics.noise_reduction;
+                    downloadLink.href = data.enhanced_audio;
+                    resultSection.style.display = 'block';
+                } else {
+                    alert('Error: ' + data.error);
+                    resetForm();
+                }
+            })
+            .catch(error => {
+                processingSection.style.display = 'none';
+                alert('Error processing audio: ' + error);
+                resetForm();
+            });
+        }
+
+        function resetForm() {
+            audioFileInput.value = '';
+            fileInfo.style.display = 'none';
+            resultSection.style.display = 'none';
+            processingSection.style.display = 'none';
+        }
+
+        // Drag and drop support
+        uploadArea.addEventListener('dragover', (e) => {
+            e.preventDefault();
+            uploadArea.style.borderColor = '#764ba2';
+            uploadArea.style.background = 'rgba(118, 75, 162, 0.2)';
+        });
+
+        uploadArea.addEventListener('dragleave', () => {
+            uploadArea.style.borderColor = '#667eea';
+            uploadArea.style.background = 'rgba(102, 126, 234, 0.05)';
+        });
+
+        uploadArea.addEventListener('drop', (e) => {
+            e.preventDefault();
+            uploadArea.style.borderColor = '#667eea';
+            uploadArea.style.background = 'rgba(102, 126, 234, 0.05)';
+            
+            const files = e.dataTransfer.files;
+            if (files.length > 0) {
+                audioFileInput.files = files;
+                const event = new Event('change');
+                audioFileInput.dispatchEvent(event);
+            }
+        });
+    </script>
+</body>
+</html>
