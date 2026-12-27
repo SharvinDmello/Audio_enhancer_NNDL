@@ -1,0 +1,5 @@
+# Only for the U-Net training code (models/unet_model.py, utils/data_generator.py).
+# The web app does not need this. TensorFlow 2.13 requires Python 3.8-3.11.
+tensorflow==2.13.0
+librosa==0.10.1
+numpy==1.24.3

@@ -1,5 +1,4 @@
 from flask import Flask, render_template, request, jsonify, send_file
-from flask_cors import CORS
 import os
 import numpy as np
 import librosa
@@ -11,16 +10,16 @@ import matplotlib.pyplot as plt
 import io
 import base64
 import torch
-import torchaudio
 
 app = Flask(__name__)
-CORS(app)
 
 app.config['UPLOAD_FOLDER'] = 'uploads'
 app.config['MAX_CONTENT_LENGTH'] = 16 * 1024 * 1024
 
 os.makedirs(app.config['UPLOAD_FOLDER'], exist_ok=True)
 os.makedirs('static/demo', exist_ok=True)
+
+MODEL_PATH = os.path.join(app.root_path, 'models', 'dns64_fp16.pt')
 
 class DenoiserEnhancementModel:
     def __init__(self):
@@ -29,42 +28,44 @@ class DenoiserEnhancementModel:
     
     def load_denoiser_model(self):
         try:
-            from denoiser import pretrained
-            print("Loading Denoiser pretrained model...")
-            self.model = pretrained.dns64() 
-            self.model.eval()
+            from denoiser.demucs import Demucs
+            print("Loading Denoiser model from local file...")
+            weights = torch.load(MODEL_PATH, map_location='cpu', weights_only=True)
+            model = Demucs(hidden=64, sample_rate=16000)
+            model.load_state_dict(weights)  # stored as float16, copied into float32
+            self.model = model.eval()
         except Exception as e:
             print(f"Denoiser loading failed: {e}")
             self.model = None
     
     def enhance_speech(self, audio_path):
-        try:
-            audio, sr = librosa.load(audio_path, sr=16000)
-            print(f"Processing: {len(audio)/sr:.2f}s audio at {sr}Hz")
-            
-            if self.model is not None:
-                enhanced_audio = self._denoiser_enhancement(audio, sr)
-            else:
-                enhanced_audio = self._fallback_enhancement(audio, sr)
-            
-            return enhanced_audio, sr, audio
-            
-        except Exception as e:
-            print(f"Enhancement error: {e}")
-            audio, sr = librosa.load(audio_path, sr=16000)
-            return audio, sr, audio
+        audio, sr = librosa.load(audio_path, sr=16000)
+        print(f"Processing: {len(audio)/sr:.2f}s audio at {sr}Hz")
+        
+        if self.model is not None:
+            enhanced_audio = self._denoiser_enhancement(audio, sr)
+        else:
+            enhanced_audio = self._fallback_enhancement(audio, sr)
+        
+        return enhanced_audio, sr, audio
     
     def _denoiser_enhancement(self, audio, sr):
         print("Using Denoiser for professional speech enhancement...")
         
-        audio_tensor = torch.from_numpy(audio).float().unsqueeze(0).unsqueeze(0)
+        # Work in 30 s pieces, crossfaded over 1 s, so long files don't exhaust memory
+        chunk, overlap = 30 * sr, sr
+        fade_in = np.linspace(0, 1, overlap, dtype=np.float32)
+        enhanced_audio = np.zeros(len(audio), dtype=np.float32)
         
-        with torch.no_grad():
-            enhanced_tensor = self.model(audio_tensor)
-        
-        enhanced_audio = enhanced_tensor.squeeze().numpy()
-        
-        enhanced_audio = self._match_length(enhanced_audio, audio)
+        for start in range(0, max(1, len(audio) - overlap), chunk - overlap):
+            piece = audio[start:start + chunk]
+            with torch.no_grad():
+                out = self.model(torch.from_numpy(piece).float()[None, None])
+            out = self._match_length(out[0, 0].numpy(), piece).copy()
+            if start > 0:
+                out[:overlap] *= fade_in
+                enhanced_audio[start:start + overlap] *= 1 - fade_in
+            enhanced_audio[start:start + len(piece)] += out
         
         print("Denoiser enhancement completed")
         return enhanced_audio
@@ -222,17 +223,8 @@ def download_file(filename):
     except:
         return "File not found", 404
 
-@app.route('/api/health')
-def health_check():
-    return jsonify({
-        'status': 'healthy',
-        'model_loaded': enhancement_model.model is not None,
-        'model_name': 'Facebook Denoiser',
-        'service': 'speech_enhancement'
-    })
-
 if __name__ == '__main__':
     print("Denoiser Speech Enhancement Server Ready!")
-    print("Using Facebook Denoiser Pretrained Model")
+    print("Running fully offline on this computer")
     print("Server running on: http://localhost:5000")
-    app.run(debug=True, host='0.0.0.0', port=5000)
+    app.run(host='127.0.0.1', port=5000)
